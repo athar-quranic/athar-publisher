@@ -4,6 +4,8 @@
 <p>A personal tool that uploads Quran recitation videos to the YouTube channel Athar (@atharquranic). It is used by the channel owner only.</p>
 <p><a href="privacy.html">Privacy policy</a></p>
 <pre id="s">loading status...</pre>
+<p style="color:#555">The 6/day figure is the tool's own voluntary local limit, not YouTube's API quota.
+The API allows 100 uploads per day per project; the channel also has its own daily upload cap.</p>
 <script>fetch('status.json').then(r=>r.json()).then(j=>{document.getElementById('s').textContent=
-'Uploads today: '+j.uploads_today+' / '+j.daily_upload_cap+'\nLeft today: '+j.uploads_left_today+'\nLast: '+j.last_message+'\n'+(j.last_video_url||'')+'\nUpdated: '+j.updated_utc}).catch(()=>{document.getElementById('s').textContent='No uploads yet.'})</script>
+'Uploads today: '+j.uploads_today+' / '+j.daily_upload_cap+' (local limit)\nLeft today: '+j.uploads_left_today+'\nLast: '+j.last_message+'\n'+(j.last_video_url||'')+(j.last_visibility_confirmed?'\nConfirmed visibility: '+j.last_visibility_confirmed:'')+'\nUpdated: '+j.updated_utc}).catch(()=>{document.getElementById('s').textContent='No uploads yet.'})</script>
 </body></html>
