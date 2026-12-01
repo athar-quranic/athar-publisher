@@ -1,1 +1,11 @@
-{"quota_day_pt":"","uploads_today":0,"daily_upload_cap":6,"uploads_left_today":6,"last_message":"No uploads yet","last_ok":null,"last_video_url":null,"updated_utc":""}
+{
+  "updated_utc": "2026-12-01T18:10:41+00:00",
+  "quota_day_pt": "2026-12-01",
+  "uploads_today": 0,
+  "daily_upload_cap": 6,
+  "uploads_left_today": 6,
+  "last_message": "FAILED: YouTube's per-channel upload limit was hit. Verify the channel phone number in YouTube Studio or wait 24h.",
+  "last_ok": false,
+  "last_video_url": null,
+  "note": "Quota resets at midnight Pacific time (about 10:00-11:00 Cairo)."
+}
