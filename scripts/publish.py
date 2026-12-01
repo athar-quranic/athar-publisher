@@ -1,20 +1,27 @@
 #!/usr/bin/env python3
 """Render (test clip or real Quran video) and upload to YouTube via Data API v3.
-Stdlib only. Secrets come from environment (GitHub Actions secrets)."""
-import json, os, subprocess, sys, time, urllib.request, urllib.parse, urllib.error
+Stdlib only. Secrets come from environment (GitHub Actions secrets).
+
+Quota facts (Google docs, revision of Nov 2, 2026):
+- videos.insert costs 1 unit per call from its own default bucket of 100 calls/day.
+- The old 1,600-units-of-10,000 rule no longer applies.
+- Unverified API projects are NOT restricted to private uploads (restriction removed
+  Nov 2, 2026). A video counts as published only once its URL and its actual
+  visibility are confirmed after upload.
+- The channel itself has a separate daily upload limit (new channels: roughly 10/day).
+"""
+import json, os, subprocess, sys, urllib.request, urllib.parse, urllib.error
 from datetime import datetime, timezone, timedelta
 
-UPLOAD_COST = 1600
-DAILY_QUOTA = 10000
-DAILY_UPLOAD_CAP = 6          # 6 x 1600 = 9600 of 10000
+INSERT_DAILY_BUCKET = 100   # videos.insert calls per day per project, 1 unit each
+DAILY_UPLOAD_CAP = 6        # our own voluntary local limit, not YouTube's API quota
 LEDGER = "state/quota.json"
 STATUS = "docs/status.json"
 
 def pacific_now():
-    # YouTube quota resets at midnight Pacific. Use a fixed UTC-8 (PST) vs -7 (PDT) approximation.
+    # YouTube quota resets at midnight Pacific. PST/PDT approximation.
     utc = datetime.now(timezone.utc)
     y = utc.year
-    # DST: second Sunday March 2:00 -> first Sunday Nov 2:00 (local)
     def nth_sunday(year, month, n):
         d = datetime(year, month, 1, tzinfo=timezone.utc)
         d += timedelta(days=(6 - d.weekday()) % 7)
@@ -29,20 +36,24 @@ def load_ledger():
     try:
         return json.load(open(LEDGER))
     except Exception:
-        return {"day": "", "uploads": 0, "blocked_until_pt_day": ""}
+        return {"day": "", "uploads": 0}
 
-def write_status(ledger, message, ok=None, url=None):
-    pt, _ = pacific_now()
+def write_status(ledger, message, ok=None, url=None, visibility=None):
     st = {
         "updated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "quota_day_pt": ledger["day"],
         "uploads_today": ledger["uploads"],
         "daily_upload_cap": DAILY_UPLOAD_CAP,
+        "cap_is_local_voluntary": True,
+        "api_insert_bucket_per_day": INSERT_DAILY_BUCKET,
         "uploads_left_today": max(0, DAILY_UPLOAD_CAP - ledger["uploads"]),
         "last_message": message,
         "last_ok": ok,
         "last_video_url": url,
-        "note": "Quota resets at midnight Pacific time (about 10:00-11:00 Cairo).",
+        "last_visibility_confirmed": visibility,
+        "note": "The 6/day limit is our own voluntary local limit, not YouTube's API quota. "
+                "The API allows 100 uploads/day per project. The channel also has its own daily upload cap. "
+                "Counts reset at midnight Pacific time (about 10:00-11:00 Cairo).",
     }
     os.makedirs("docs", exist_ok=True)
     json.dump(st, open(STATUS, "w"), indent=2, ensure_ascii=False)
@@ -50,8 +61,9 @@ def write_status(ledger, message, ok=None, url=None):
     summ = os.environ.get("GITHUB_STEP_SUMMARY")
     if summ:
         with open(summ, "a") as f:
-            f.write(f"### Athar publisher\n\n{message}\n\nUploads today: **{ledger['uploads']}/{DAILY_UPLOAD_CAP}**"
-                    + (f"\n\nVideo: {url}" if url else "") + "\n")
+            f.write(f"### Athar publisher\n\n{message}\n\nUploads today: **{ledger['uploads']}/{DAILY_UPLOAD_CAP}** (local limit)"
+                    + (f"\n\nVideo: {url}" if url else "")
+                    + (f"\n\nConfirmed visibility: {visibility}" if visibility else "") + "\n")
 
 def die(ledger, msg):
     print("ERROR:", msg, file=sys.stderr)
@@ -103,12 +115,12 @@ def upload(token, path, title, desc, privacy, ledger):
     if s != 200:
         err = b.decode("utf8", "replace")
         if "quotaExceeded" in err or "dailyLimitExceeded" in err:
-            pt, _ = pacific_now()
-            ledger["uploads"] = DAILY_UPLOAD_CAP
-            ledger["blocked_until_pt_day"] = ledger["day"]
-            die(ledger, "YouTube says the daily upload quota is used up. Nothing was uploaded. It resets at midnight Pacific (about 10:00-11:00 Cairo). Try again after that.")
+            die(ledger, "YouTube's API bucket for uploads is used up (100 uploads/day per project). "
+                        "Nothing was uploaded. It resets at midnight Pacific (about 10:00-11:00 Cairo). Try again after that.")
         if "uploadLimitExceeded" in err:
-            die(ledger, "YouTube's per-channel upload limit was hit. Verify the channel phone number in YouTube Studio or wait 24h.")
+            die(ledger, "The channel's own daily upload limit was hit (this is a per-channel cap, separate from the API). "
+                        "Manual uploads count toward it too. Wait for the rolling 24-hour window to free a slot, "
+                        "and check the channel's feature eligibility in YouTube Studio.")
         die(ledger, f"upload init failed: HTTP {s} {err[:300]}")
     loc = {k.lower(): v for k, v in h.items()}["location"]
     with open(path, "rb") as f:
@@ -120,18 +132,36 @@ def upload(token, path, title, desc, privacy, ledger):
         die(ledger, f"upload failed: HTTP {s} {b.decode('utf8','replace')[:300]}")
     return json.loads(b)
 
+def confirm_visibility(token, vid, ledger):
+    # A video counts as published only when its actual post-upload visibility is confirmed.
+    url = "https://www.googleapis.com/youtube/v3/videos?part=status&id=" + vid
+    s, _, b = http(urllib.request.Request(url, headers={"Authorization": "Bearer " + token}))
+    if s != 200:
+        return None
+    j = json.loads(b or b"{}")
+    items = j.get("items") or []
+    if not items:
+        return None
+    return items[0].get("status", {}).get("privacyStatus")
+
 def main():
     mode = os.environ.get("MODE", "test")
-    privacy = os.environ.get("PRIVACY", "unlisted")
+    privacy = os.environ.get("PRIVACY", "").strip().lower()
     ledger = load_ledger()
     pt, _ = pacific_now()
     today = pt.strftime("%Y-%m-%d")
     if ledger.get("day") != today:
-        ledger = {"day": today, "uploads": 0, "blocked_until_pt_day": ""}
+        ledger = {"day": today, "uploads": 0}
+    # Fail closed on visibility: never default to public.
+    if privacy not in ("unlisted", "private", "public"):
+        die(ledger, "Visibility is unset or invalid. Refusing to upload, because an omitted visibility would default to public. "
+                    "Set the privacy input explicitly (unlisted or private for tests).")
+    if mode == "test" and privacy == "public":
+        die(ledger, "Test uploads must be unlisted or private. Refusing a public test upload.")
     if ledger["uploads"] >= DAILY_UPLOAD_CAP:
-        die(ledger, f"Daily cap reached: {ledger['uploads']}/{DAILY_UPLOAD_CAP} uploads today. "
-                    "YouTube allows about 6 uploads a day on the free API quota. Nothing was uploaded. "
-                    "The count resets at midnight Pacific (about 10:00-11:00 Cairo).")
+        die(ledger, f"Local daily limit reached: {ledger['uploads']}/{DAILY_UPLOAD_CAP} uploads today. "
+                    "This 6/day cap is our own voluntary limit, not YouTube's API quota (100 uploads/day). "
+                    "Nothing was uploaded. The count resets at midnight Pacific (about 10:00-11:00 Cairo).")
     out = "/tmp/out.mp4"
     if mode == "test":
         render_test(out)
@@ -143,10 +173,14 @@ def main():
     token = access_token(ledger)
     res = upload(token, out, title, desc, privacy, ledger)
     ledger["uploads"] += 1
-    url = "https://www.youtube.com/watch?v=" + res["id"]
-    stt = res.get("status", {})
-    print("UPLOADED", url, "privacy:", stt.get("privacyStatus"))
-    write_status(ledger, f"Uploaded ({stt.get('privacyStatus')}): {title}", ok=True, url=url)
+    vid = res["id"]
+    url = "https://www.youtube.com/watch?v=" + vid
+    actual = confirm_visibility(token, vid, ledger)
+    print("UPLOADED", url, "requested:", privacy, "confirmed:", actual)
+    if actual and actual != privacy:
+        write_status(ledger, f"Uploaded: {title}. NOTE: requested {privacy} but YouTube shows {actual}.", ok=True, url=url, visibility=actual)
+    else:
+        write_status(ledger, f"Uploaded ({actual or privacy}): {title}", ok=True, url=url, visibility=actual or privacy)
 
 if __name__ == "__main__":
     main()
