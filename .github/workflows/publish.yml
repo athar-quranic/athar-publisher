@@ -1,0 +1,62 @@
+name: Publish to Athar channel
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "test = 5-second throwaway clip, real = Quran video"
+        type: choice
+        options: [test, real]
+        default: test
+      privacy:
+        description: "Visibility on YouTube"
+        type: choice
+        options: [unlisted, private, public]
+        default: unlisted
+      title:
+        description: "Video title (blank = automatic)"
+        required: false
+      reciter:
+        description: "Reciter id (real mode)"
+        required: false
+      surah:
+        description: "Surah number (real mode)"
+        required: false
+      from_ayah:
+        description: "First ayah (real mode)"
+        required: false
+      to_ayah:
+        description: "Last ayah (real mode)"
+        required: false
+permissions:
+  contents: write
+concurrency:
+  group: publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ffmpeg and fonts
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-noto-core fonts-kacst fonts-amiri || sudo apt-get install -y -qq ffmpeg
+      - name: Publish
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          MODE: ${{ inputs.mode }}
+          PRIVACY: ${{ inputs.privacy }}
+          TITLE: ${{ inputs.title }}
+          RECITER: ${{ inputs.reciter }}
+          SURAH: ${{ inputs.surah }}
+          FROM_AYAH: ${{ inputs.from_ayah }}
+          TO_AYAH: ${{ inputs.to_ayah }}
+        run: python3 scripts/publish.py
+      - name: Save quota ledger and status
+        if: always()
+        run: |
+          git config user.name "athar-publisher"
+          git config user.email "noreply@users.noreply.github.com"
+          git add state docs/status.json || true
+          git diff --cached --quiet || (git commit -m "ledger update" && git pull --rebase -q && git push -q)

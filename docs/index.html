@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Athar Publisher</title></head>
+<body style="font-family:sans-serif;max-width:640px;margin:40px auto">
+<h1>Athar Publisher</h1>
+<p>A personal tool that uploads Quran recitation videos to the YouTube channel Athar (@atharquranic). It is used by the channel owner only.</p>
+<p><a href="privacy.html">Privacy policy</a></p>
+<pre id="s">loading status...</pre>
+<script>fetch('status.json').then(r=>r.json()).then(j=>{document.getElementById('s').textContent=
+'Uploads today: '+j.uploads_today+' / '+j.daily_upload_cap+'\nLeft today: '+j.uploads_left_today+'\nLast: '+j.last_message+'\n'+(j.last_video_url||'')+'\nUpdated: '+j.updated_utc}).catch(()=>{document.getElementById('s').textContent='No uploads yet.'})</script>
+</body></html>
