@@ -144,6 +144,13 @@ def confirm_visibility(token, vid, ledger, tries=6, wait=5):
             items = (json.loads(b or b"{}").get("items") or [])
             if items:
                 return items[0].get("status", {}).get("privacyStatus")
+        if s == 403:
+            body = (b or b"").decode("utf8", "replace").lower()
+            if "insufficient" in body or "scope" in body:
+                print("NOTE: this sign-in cannot read video status (insufficient authentication scopes), "
+                      "so the API cannot confirm the visibility. Check it from the public side: "
+                      "oEmbed returning 403 means private, or look at the video in Studio.")
+                return None
         if attempt < tries - 1:
             time.sleep(wait)
     return None
