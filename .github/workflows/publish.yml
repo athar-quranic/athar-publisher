@@ -44,8 +44,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install ffmpeg (with libass) and Pillow
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg fonts-noto-core
+          if ! command -v ffmpeg >/dev/null || ! ffmpeg -hide_banner -filters 2>/dev/null | grep -q subtitles; then
+            sudo apt-get -o DPkg::Lock::Timeout=600 update -qq
+            sudo apt-get -o DPkg::Lock::Timeout=600 install -y -qq ffmpeg fonts-noto-core
+          fi
           python3 -m pip install --quiet --upgrade pillow
       - name: Publish
         env:
