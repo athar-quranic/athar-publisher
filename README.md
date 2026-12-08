@@ -7,31 +7,39 @@ Quota facts (Google docs, Nov 2, 2026 revision): videos.insert costs 1 unit from
 ## Modes
 
 - `test` — renders a 5-second placeholder clip and uploads it. Used to prove the publish path.
-- `real` — renders the Quran video from `reciter` / `surah` / `from_ayah` / `to_ayah` and uploads it. Defaults: maher, 67, 1-3.
+- `render` — renders the video in the channel's current look and stops. No token, no upload, no ledger entry. This is how the renderer is proved on the runner.
+- `real` — renders in the current look from `reciter` / `surah` / `from_ayah` / `to_ayah` / `looks` and uploads it. Defaults: maher, 67, 1-3, night,mount,forest.
+- `publish` — sets the visibility of an existing `video_id` and confirms what YouTube actually shows.
 
 Nothing publishes without someone running the workflow. There is no scheduler and no trigger on a timer.
 
-## How a real video is made (`scripts/render_real.py`)
+## How a video is made (`scripts/render_athar.py`)
 
-Zero cost, no API keys, no accounts beyond the channel's own sign-in.
+This is a port of the channel's own render kit: the look comes from the kit's code and assets, not from a reimplementation. `scripts/render_real.py` is superseded and imported by nothing.
 
 | Piece | Source |
 | --- | --- |
-| Ayah text | api.alquran.cloud, edition `quran-uthmani` (Uthmani script) |
+| Ayah text | api.alquran.cloud, edition `quran-uthmani` |
 | Recitation | everyayah.com per-ayah mp3, King Fahd Complex recordings |
-| Font | Noto Naskh Arabic (SIL OFL), vendored in `assets/fonts/` |
-| Background | generated locally (`make_still`): sky gradient, glow, horizon, grain, vignette |
+| Typeface | Amiri Quran at 82 px (Amiri, SIL OFL), vendored in `assets/athar-kit/fonts/` |
+| Chrome | `assets/athar-kit/chrome/mulk-chrome-1080x1920.png`: gold surah title, rule, basmala, medallion, heart, credit line |
+| Backgrounds | Pexels stock clips by id (`assets/athar-kit/LICENCES.md`), fetched at render time and cropped to 1080x1920 |
 
-Layout matches the channel: 1080x1920, surah name at the top, basmala, the ayahs with ornate ayah markers `﴿١﴾`, and the current ayah as a caption at the bottom right. Backgrounds crossfade every few seconds with a slow zoom.
+Layout: 1080x1920 at 24 fps, one ayah on screen at a time in Amiri Quran, block centred at y 1245, rosette at the left of the last line, backgrounds crossfaded 0.8 s at ayah boundaries. `LOOK_IDS` holds the rotation by look (night, forest, mount, sea, rain, sky, desert); the four ids that do not resolve by URL pattern are left out on purpose, and an id that fails to fetch stops the run with its name.
 
-Reciters live in `RECITERS` in `render_real.py`. Only reciters whose recordings may be reused on this channel belong there.
+Requirements: ffmpeg, `python3-gi`, `gir1.2-pango-1.0`, `libpango-1.0-0`, `python3-gi-cairo`, `python3-cairo`, Pillow, fontconfig. The workflow installs whatever is missing and then proves that Pango can build a layout. If Pango or the cairo bridge is unavailable the run fails loudly; it never falls back to an older template.
 
-To use your own photographs instead of the generated backgrounds, drop `.jpg`/`.png` files into `assets/stills/` and they are used automatically.
-
-Run it locally without uploading:
+Render locally without uploading:
 
 ```
-python3 scripts/render_real.py --surah 67 --from-ayah 1 --to-ayah 3 --out out.mp4
+MODE=render SURAH=67 FROM_AYAH=10 TO_AYAH=12 LOOKS=night,mount,forest \
+  RENDER_OUT=/tmp/out.mp4 python3 scripts/publish.py
 ```
 
-Known limits: the bottom caption is per ayah, not word by word. Rendering takes a couple of minutes per clip on a GitHub runner.
+or straight from the renderer:
+
+```
+python3 scripts/render_athar.py --surah 67 --ayahs 10,11,12 --looks night,mount,forest --out out.mp4
+```
+
+Known limits: text changes once per ayah, not word by word. A 20-second clip takes about a minute on one core and a few minutes on a runner.
