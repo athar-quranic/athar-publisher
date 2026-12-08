@@ -132,17 +132,19 @@ def upload(token, path, title, desc, privacy, ledger):
         die(ledger, f"upload failed: HTTP {s} {b.decode('utf8','replace')[:300]}")
     return json.loads(b)
 
-def confirm_visibility(token, vid, ledger):
+def confirm_visibility(token, vid, ledger, tries=6, wait=5):
     # A video counts as published only when its actual post-upload visibility is confirmed.
+    # A freshly uploaded video is often not listed yet, so retry instead of assuming the request stuck.
     url = "https://www.googleapis.com/youtube/v3/videos?part=status&id=" + vid
-    s, _, b = http(urllib.request.Request(url, headers={"Authorization": "Bearer " + token}))
-    if s != 200:
-        return None
-    j = json.loads(b or b"{}")
-    items = j.get("items") or []
-    if not items:
-        return None
-    return items[0].get("status", {}).get("privacyStatus")
+    for attempt in range(tries):
+        s, _, b = http(urllib.request.Request(url, headers={"Authorization": "Bearer " + token}))
+        if s == 200:
+            items = (json.loads(b or b"{}").get("items") or [])
+            if items:
+                return items[0].get("status", {}).get("privacyStatus")
+        if attempt < tries - 1:
+            time.sleep(wait)
+    return None
 
 def main():
     mode = os.environ.get("MODE", "test")
@@ -177,10 +179,13 @@ def main():
     url = "https://www.youtube.com/watch?v=" + vid
     actual = confirm_visibility(token, vid, ledger)
     print("UPLOADED", url, "requested:", privacy, "confirmed:", actual)
-    if actual and actual != privacy:
+    if actual is None:
+        write_status(ledger, f"Uploaded: {title}. Requested {privacy}; YouTube has not confirmed the visibility yet, so check it in Studio.",
+                     ok=True, url=url, visibility=None)
+    elif actual != privacy:
         write_status(ledger, f"Uploaded: {title}. NOTE: requested {privacy} but YouTube shows {actual}.", ok=True, url=url, visibility=actual)
     else:
-        write_status(ledger, f"Uploaded ({actual or privacy}): {title}", ok=True, url=url, visibility=actual or privacy)
+        write_status(ledger, f"Uploaded ({actual}): {title}", ok=True, url=url, visibility=actual)
 
 if __name__ == "__main__":
     main()
