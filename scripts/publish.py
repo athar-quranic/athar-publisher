@@ -98,9 +98,11 @@ def render_test(path):
         "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", path])
 
 def render_real(path):
+    """The channel's current look, ported from the render kit. No fallback: if this
+    renderer cannot start, the run fails instead of quietly producing the old template."""
     sys.path.insert(0, os.path.join(os.path.dirname(__file__)))
-    import render_real as rr
-    return rr.render(path, os.environ)
+    import render_athar as ra
+    return ra.render_from_env(path, os.environ)
 
 def upload(token, path, title, desc, privacy, ledger):
     meta = {"snippet": {"title": title[:100], "description": desc, "categoryId": "22"},
@@ -177,6 +179,18 @@ def main():
     today = pt.strftime("%Y-%m-%d")
     if ledger.get("day") != today:
         ledger = {"day": today, "uploads": 0}
+    # Render only: produce the video in the channel's current look and stop. No token,
+    # no upload, no ledger entry. This is how the renderer is proved on the runner.
+    if mode == "render":
+        out = os.environ.get("RENDER_OUT") or "/tmp/athar-render.mp4"
+        title, desc = render_real(out)
+        import subprocess as _sp
+        secs = _sp.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                                 "-of", "csv=p=0", out]).decode().strip()
+        print("RENDERED", out, "seconds", secs)
+        print(title)
+        write_status(ledger, f"Rendered only, nothing uploaded: {title}", ok=True)
+        return
     # Fail closed on visibility: never default to public.
     if privacy not in ("unlisted", "private", "public"):
         die(ledger, "Visibility is unset or invalid. Refusing to upload, because an omitted visibility would default to public. "
