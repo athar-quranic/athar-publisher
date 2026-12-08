@@ -51,15 +51,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install ffmpeg, Pango (python3-gi) and Pillow
         run: |
-          missing=""
-          command -v ffmpeg >/dev/null && ffmpeg -hide_banner -filters 2>/dev/null | grep -q subtitles || missing="$missing ffmpeg"
-          python3 -c "import gi" 2>/dev/null || missing="$missing python3-gi gir1.2-pango-1.0 libpango-1.0-0"
-          python3 -c "import cairo" 2>/dev/null || missing="$missing python3-cairo"
-          command -v fc-cache >/dev/null || missing="$missing fontconfig"
-          if [ -n "$missing" ]; then
-            echo "installing:$missing"
+          need=""
+          command -v ffmpeg >/dev/null && ffmpeg -hide_banner -filters 2>/dev/null | grep -q subtitles || need="$need ffmpeg"
+          python3 -c "import gi, cairo; gi.require_version('Pango','1.0'); gi.require_version('PangoCairo','1.0'); from gi.repository import Pango, PangoCairo" 2>/dev/null || need="$need python3-gi gir1.2-pango-1.0 libpango-1.0-0 python3-cairo"
+          command -v fc-cache >/dev/null || need="$need fontconfig"
+          if [ -n "$need" ]; then
+            echo "installing:$need"
             sudo apt-get -o DPkg::Lock::Timeout=600 update -qq
-            sudo apt-get -o DPkg::Lock::Timeout=600 install -y -qq $missing fonts-noto-core
+            sudo apt-get -o DPkg::Lock::Timeout=600 install -y -qq $need fonts-noto-core
           fi
           python3 -m pip install --quiet --upgrade pillow
           python3 -c "import gi, cairo; gi.require_version('Pango','1.0'); gi.require_version('PangoCairo','1.0'); from gi.repository import Pango, PangoCairo; print('pango ok')"
