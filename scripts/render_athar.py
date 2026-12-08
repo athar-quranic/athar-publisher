@@ -28,6 +28,16 @@ print(f"  gi from {gi.__file__}", flush=True)
 
 gi.require_version("Pango", "1.0")
 gi.require_version("PangoCairo", "1.0")
+# Register cairo objects with PyGObject. Without the cairo foreign-type module
+# (Debian/Ubuntu package python3-gi-cairo) PangoCairo.create_layout fails with
+# "could not find foreign type Context".
+try:
+    gi.require_foreign("cairo")
+except Exception as e:  # pragma: no cover - depends on the host
+    raise SystemExit(
+        "PyGObject cannot use cairo objects on this machine (" + str(e) + "). "
+        "Install the cairo bridge: apt-get install python3-gi-cairo python3-cairo"
+    )
 from gi.repository import Pango, PangoCairo
 from PIL import Image, ImageDraw, ImageFilter
 
