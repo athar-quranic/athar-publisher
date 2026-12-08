@@ -230,6 +230,11 @@ def main():
     res = upload(token, out, title, desc, privacy, ledger)
     ledger["uploads"] += 1
     vid = res["id"]
+    # Persist the count straight away: if a later step crashes, the daily cap still has
+    # to reflect the upload that really happened.
+    json.dump(ledger, open(LEDGER, "w"), indent=2)
+    write_status(ledger, f"Uploaded: {title}. Requested {privacy}; confirming the visibility.",
+                 ok=True, url="https://www.youtube.com/watch?v=" + vid)
     url = "https://www.youtube.com/watch?v=" + vid
     actual = confirm_visibility(token, vid, ledger)
     print("UPLOADED", url, "requested:", privacy, "confirmed:", actual)
