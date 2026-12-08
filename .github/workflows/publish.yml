@@ -53,7 +53,7 @@ jobs:
         run: |
           need=""
           command -v ffmpeg >/dev/null && ffmpeg -hide_banner -filters 2>/dev/null | grep -q subtitles || need="$need ffmpeg"
-          python3 -c "import gi, cairo; gi.require_version('Pango','1.0'); gi.require_version('PangoCairo','1.0'); from gi.repository import Pango, PangoCairo" 2>/dev/null || need="$need python3-gi gir1.2-pango-1.0 libpango-1.0-0 python3-cairo"
+          python3 -c "import gi, cairo; gi.require_foreign('cairo'); gi.require_version('Pango','1.0'); gi.require_version('PangoCairo','1.0'); from gi.repository import Pango, PangoCairo" 2>/dev/null || need="$need python3-gi python3-gi-cairo gir1.2-pango-1.0 libpango-1.0-0 python3-cairo"
           command -v fc-cache >/dev/null || need="$need fontconfig"
           if [ -n "$need" ]; then
             echo "installing:$need"
@@ -61,13 +61,13 @@ jobs:
             sudo apt-get -o DPkg::Lock::Timeout=600 install -y -qq $need fonts-noto-core
           fi
           python3 -m pip install --quiet --upgrade pillow
-          python3 -c "import gi, cairo; gi.require_version('Pango','1.0'); gi.require_version('PangoCairo','1.0'); from gi.repository import Pango, PangoCairo; print('pango ok')"
+          python3 -c "import gi, cairo; gi.require_foreign('cairo'); gi.require_version('Pango','1.0'); gi.require_version('PangoCairo','1.0'); from gi.repository import Pango, PangoCairo; s=cairo.ImageSurface(cairo.FORMAT_ARGB32,10,10); assert PangoCairo.create_layout(cairo.Context(s)) is not None; print('pango ok')"
       - name: Diagnose cairo and Pango
         continue-on-error: true
         run: |
           python3 -c "import sys; print(sys.executable, sys.version)"
           python3 -c "import cairo, gi; print('cairo', cairo.__file__); print('gi', gi.__file__)"
-          python3 -c "import cairo, gi; gi.require_version('PangoCairo','1.0'); from gi.repository import PangoCairo; s=cairo.ImageSurface(cairo.FORMAT_ARGB32,10,10); c=cairo.Context(s); print('layout ok', PangoCairo.create_layout(c) is not None)"
+          python3 -c "import cairo, gi; gi.require_foreign('cairo'); gi.require_version('PangoCairo','1.0'); from gi.repository import PangoCairo; s=cairo.ImageSurface(cairo.FORMAT_ARGB32,10,10); c=cairo.Context(s); print('layout ok', PangoCairo.create_layout(c) is not None)"
       - name: Publish
         env:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
