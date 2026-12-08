@@ -10,7 +10,7 @@ Quota facts (Google docs, revision of Nov 2, 2026):
   visibility are confirmed after upload.
 - The channel itself has a separate daily upload limit (new channels: roughly 10/day).
 """
-import json, os, subprocess, sys, urllib.request, urllib.parse, urllib.error
+import json, os, subprocess, sys, time, urllib.request, urllib.parse, urllib.error
 from datetime import datetime, timezone, timedelta
 
 INSERT_DAILY_BUCKET = 100   # videos.insert calls per day per project, 1 unit each
