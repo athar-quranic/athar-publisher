@@ -5,7 +5,7 @@ on:
       mode:
         description: "test = 5-second throwaway clip, real = Quran video"
         type: choice
-        options: [test, real]
+        options: [test, real, publish]
         default: test
       privacy:
         description: "Visibility on YouTube"
@@ -27,6 +27,9 @@ on:
         description: "First ayah (real mode)"
         required: false
         default: "1"
+      video_id:
+        description: "Existing video id (publish mode only)"
+        required: false
       to_ayah:
         description: "Last ayah (real mode)"
         required: false
@@ -61,6 +64,7 @@ jobs:
           SURAH: ${{ inputs.surah }}
           FROM_AYAH: ${{ inputs.from_ayah }}
           TO_AYAH: ${{ inputs.to_ayah }}
+          VIDEO_ID: ${{ inputs.video_id }}
         run: python3 scripts/publish.py
       - name: Save quota ledger and status
         if: always()
