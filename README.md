@@ -13,6 +13,15 @@ Quota facts (Google docs, Nov 2, 2026 revision): videos.insert costs 1 unit from
 
 Nothing publishes without someone running the workflow. There is no scheduler and no trigger on a timer.
 
+## Before any test render or test upload
+
+A test must not collide with the channel's plan, so check two things and pick a range outside both:
+
+- what is already published: `https://www.youtube.com/feeds/videos.xml?channel_id=UCk4WTAPkh4qrQJl-swWunNg` (the 15 newest) or the Shorts tab in Studio;
+- what is queued: the schedule line in `/memory/workstreams/active/faceless-content-channel.md`, which lists the ranges reserved for the coming mornings.
+
+The chrome is surah-specific (the gold title on `mulk-chrome-1080x1920.png` says سورة الملك), so a test has to be a Mulk range, and those fill up fast. As of 8 Dec 2026: 1-15 published, 16-23 queued for morning slots, so 24-30 is the only free range. A private test upload made on 8 Dec used 16-18, which was queued; that video stays private and must not be published.
+
 ## How a video is made (`scripts/render_athar.py`)
 
 This is a port of the channel's own render kit: the look comes from the kit's code and assets, not from a reimplementation. `scripts/render_real.py` is superseded and imported by nothing.
