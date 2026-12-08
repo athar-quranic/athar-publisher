@@ -13,8 +13,18 @@ assets/athar-kit/.
 import json, math, os, subprocess, sys, tempfile, urllib.request
 from pathlib import Path
 
+# PyGObject and pycairo have to come from the same installation: the Pango typelibs
+# are built against the system pycairo, and a pip copy of either one shadows it and
+# breaks PangoCairo with "could not find foreign type Context". Put the system path first.
+_DIST = "/usr/lib/python3/dist-packages"
+if os.path.isdir(_DIST) and _DIST not in sys.path:
+    sys.path.insert(0, _DIST)
+
 import cairo
 import gi
+
+print(f"  cairo {getattr(cairo, 'version', '?')} from {cairo.__file__}", flush=True)
+print(f"  gi from {gi.__file__}", flush=True)
 
 gi.require_version("Pango", "1.0")
 gi.require_version("PangoCairo", "1.0")
