@@ -1,14 +1,14 @@
 {
-  "updated_utc": "2026-12-08T14:40:58+00:00",
+  "updated_utc": "2026-12-08T16:30:00+00:00",
   "quota_day_pt": "2026-12-08",
   "uploads_today": 1,
   "daily_upload_cap": 6,
   "cap_is_local_voluntary": true,
   "api_insert_bucket_per_day": 100,
   "uploads_left_today": 5,
-  "last_message": "Uploaded (private): سورة الملك | الآيات ١-٣ | تلاوة الشيخ ماهر المعيقلي",
+  "last_message": "Published (public): سورة الملك | الآيات ١-٣ | تلاوة الشيخ ماهر المعيقلي. Visibility was set in Studio, because the tool's OAuth scope (youtube.upload) cannot change an existing video.",
   "last_ok": true,
   "last_video_url": "https://www.youtube.com/watch?v=2SXoR9URXMI",
-  "last_visibility_confirmed": "private",
+  "last_visibility_confirmed": "public",
   "note": "The 6/day limit is our own voluntary local limit, not YouTube's API quota. The API allows 100 uploads/day per project. The channel also has its own daily upload cap. Counts reset at midnight Pacific time (about 10:00-11:00 Cairo)."
 }
