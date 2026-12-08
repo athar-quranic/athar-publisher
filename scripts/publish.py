@@ -146,6 +146,29 @@ def confirm_visibility(token, vid, ledger, tries=6, wait=5):
             time.sleep(wait)
     return None
 
+def publish_existing(token, vid, privacy, ledger):
+    """Set the visibility of a video that is already on the channel (no re-upload, no new video)."""
+    url = "https://www.googleapis.com/youtube/v3/videos?part=status&id=" + vid
+    s, _, b = http(urllib.request.Request(url, headers={"Authorization": "Bearer " + token}))
+    if s != 200:
+        die(ledger, f"could not read video {vid}: HTTP {s} {b.decode('utf8','replace')[:200]}")
+    items = json.loads(b or b"{}").get("items") or []
+    if not items:
+        die(ledger, f"video {vid} was not found on this channel")
+    status = dict(items[0].get("status", {}))
+    status["privacyStatus"] = privacy
+    keep = {k: status[k] for k in ("privacyStatus", "embeddable", "license", "publicStatsViewable",
+                                   "selfDeclaredMadeForKids", "madeForKids") if k in status}
+    body = json.dumps({"id": vid, "status": keep}).encode()
+    req = urllib.request.Request("https://www.googleapis.com/youtube/v3/videos?part=status", body, method="PUT",
+                                 headers={"Authorization": "Bearer " + token,
+                                          "Content-Type": "application/json"})
+    s2, _, b2 = http(req)
+    if s2 not in (200, 204):
+        die(ledger, f"could not set visibility: HTTP {s2} {b2.decode('utf8','replace')[:200]}")
+    return keep
+
+
 def main():
     mode = os.environ.get("MODE", "test")
     privacy = os.environ.get("PRIVACY", "").strip().lower()
@@ -160,6 +183,23 @@ def main():
                     "Set the privacy input explicitly (unlisted or private for tests).")
     if mode == "test" and privacy == "public":
         die(ledger, "Test uploads must be unlisted or private. Refusing a public test upload.")
+    if mode == "publish":
+        vid = (os.environ.get("VIDEO_ID") or "").strip()
+        if not vid:
+            die(ledger, "publish mode needs a video id.")
+        token = access_token(ledger)
+        publish_existing(token, vid, privacy, ledger)
+        actual = confirm_visibility(token, vid, ledger)
+        url = "https://www.youtube.com/watch?v=" + vid
+        print("PUBLISHED", url, "requested:", privacy, "confirmed:", actual)
+        if actual is None:
+            write_status(ledger, f"Set {vid} to {privacy}; YouTube has not confirmed it yet, check it.",
+                         ok=True, url=url, visibility=None)
+        elif actual != privacy:
+            write_status(ledger, f"Set {vid} to {privacy} but YouTube shows {actual}.", ok=True, url=url, visibility=actual)
+        else:
+            write_status(ledger, f"Published ({actual}): {vid}", ok=True, url=url, visibility=actual)
+        return
     if ledger["uploads"] >= DAILY_UPLOAD_CAP:
         die(ledger, f"Local daily limit reached: {ledger['uploads']}/{DAILY_UPLOAD_CAP} uploads today. "
                     "This 6/day cap is our own voluntary limit, not YouTube's API quota (100 uploads/day). "
