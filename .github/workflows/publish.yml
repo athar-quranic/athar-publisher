@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "test = 5-second throwaway clip, real = Quran video"
+        description: "test = 5-second throwaway clip, render = render only (no upload), real = Quran video, publish = change visibility"
         type: choice
-        options: [test, real, publish]
+        options: [test, render, real, publish]
         default: test
       privacy:
         description: "Visibility on YouTube"
@@ -34,6 +34,10 @@ on:
         description: "Last ayah (real mode)"
         required: false
         default: "3"
+      looks:
+        description: "Background rotation (real/render mode): night,mount,forest"
+        required: false
+        default: "night,mount,forest"
 permissions:
   contents: write
 concurrency:
@@ -45,13 +49,20 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Install ffmpeg (with libass) and Pillow
+      - name: Install ffmpeg, Pango (python3-gi) and Pillow
         run: |
-          if ! command -v ffmpeg >/dev/null || ! ffmpeg -hide_banner -filters 2>/dev/null | grep -q subtitles; then
+          missing=""
+          command -v ffmpeg >/dev/null && ffmpeg -hide_banner -filters 2>/dev/null | grep -q subtitles || missing="$missing ffmpeg"
+          python3 -c "import gi" 2>/dev/null || missing="$missing python3-gi gir1.2-pango-1.0 libpango-1.0-0"
+          python3 -c "import cairo" 2>/dev/null || missing="$missing python3-cairo"
+          command -v fc-cache >/dev/null || missing="$missing fontconfig"
+          if [ -n "$missing" ]; then
+            echo "installing:$missing"
             sudo apt-get -o DPkg::Lock::Timeout=600 update -qq
-            sudo apt-get -o DPkg::Lock::Timeout=600 install -y -qq ffmpeg fonts-noto-core
+            sudo apt-get -o DPkg::Lock::Timeout=600 install -y -qq $missing fonts-noto-core
           fi
           python3 -m pip install --quiet --upgrade pillow
+          python3 -c "import gi, cairo; gi.require_version('Pango','1.0'); gi.require_version('PangoCairo','1.0'); from gi.repository import Pango, PangoCairo; print('pango ok')"
       - name: Publish
         env:
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
@@ -65,7 +76,17 @@ jobs:
           FROM_AYAH: ${{ inputs.from_ayah }}
           TO_AYAH: ${{ inputs.to_ayah }}
           VIDEO_ID: ${{ inputs.video_id }}
+          LOOKS: ${{ inputs.looks }}
+          RENDER_OUT: /tmp/athar-render.mp4
         run: python3 scripts/publish.py
+      - name: Keep the rendered file
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: athar-render
+          path: /tmp/athar-render.mp4
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Save quota ledger and status
         if: always()
         run: |
