@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Render one real Athar clip: Uthmani ayahs over calm backgrounds with the recitation.
+"""SUPERSEDED by render_athar.py (the render kit port). publish.py no longer
+imports this module; it is kept only for reference and is not a fallback.
+
+Render one real Athar clip: Uthmani ayahs over calm backgrounds with the recitation.
 
 No paid services, no API keys. Text comes from api.alquran.cloud (Uthmani script),
 audio from everyayah.com (King Fahd Complex recordings), and the backgrounds are
