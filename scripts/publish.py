@@ -225,7 +225,7 @@ def main():
         die(ledger, f"Local daily limit reached: {ledger['uploads']}/{DAILY_UPLOAD_CAP} uploads today. "
                     "This 6/day cap is our own voluntary limit, not YouTube's API quota (100 uploads/day). "
                     "Nothing was uploaded. The count resets at midnight Pacific (about 10:00-11:00 Cairo).")
-    out = "/tmp/out.mp4"
+    out = os.environ.get("RENDER_OUT") or "/tmp/out.mp4"
     if mode == "test":
         render_test(out)
         title = os.environ.get("TITLE") or "Test clip (delete me)"
