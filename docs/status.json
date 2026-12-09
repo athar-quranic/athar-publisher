@@ -1,14 +1,14 @@
 {
-  "updated_utc": "2026-12-08T19:51:55+00:00",
+  "updated_utc": "2026-12-09T04:12:27+00:00",
   "quota_day_pt": "2026-12-08",
-  "uploads_today": 2,
+  "uploads_today": 3,
   "daily_upload_cap": 6,
   "cap_is_local_voluntary": true,
   "api_insert_bucket_per_day": 100,
-  "uploads_left_today": 4,
-  "last_message": "Uploaded (private): سورة الملك | الآيات ١٦-١٨ | تلاوة الشيخ ماهر المعيقلي. Private confirmed from the public side (oEmbed returns 403) and in Studio; the API token has no videos.list scope, so the in-run check could not run.",
+  "uploads_left_today": 3,
+  "last_message": "Uploaded: سورة الملك | الآيات ٢٤-٢٦ | تلاوة الشيخ ماهر المعيقلي. Requested public; YouTube has not confirmed the visibility yet, so check it in Studio.",
   "last_ok": true,
-  "last_video_url": "https://www.youtube.com/watch?v=jIUWipiaZIU",
-  "last_visibility_confirmed": "private",
+  "last_video_url": "https://www.youtube.com/watch?v=Ja3J3vKTir8",
+  "last_visibility_confirmed": null,
   "note": "The 6/day limit is our own voluntary local limit, not YouTube's API quota. The API allows 100 uploads/day per project. The channel also has its own daily upload cap. Counts reset at midnight Pacific time (about 10:00-11:00 Cairo)."
 }
