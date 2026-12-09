@@ -6,9 +6,9 @@
   "cap_is_local_voluntary": true,
   "api_insert_bucket_per_day": 100,
   "uploads_left_today": 3,
-  "last_message": "Uploaded: سورة الملك | الآيات ٢٤-٢٦ | تلاوة الشيخ ماهر المعيقلي. Requested public; YouTube has not confirmed the visibility yet, so check it in Studio.",
+  "last_message": "Published (public): سورة الملك | الآيات ٢٤-٢٦ | تلاوة الشيخ ماهر المعيقلي. Public confirmed from outside: oEmbed 200, the video is in the channel feed, and youtube.com/shorts/Ja3J3vKTir8 resolves. Pinned comment set.",
   "last_ok": true,
   "last_video_url": "https://www.youtube.com/watch?v=Ja3J3vKTir8",
-  "last_visibility_confirmed": null,
+  "last_visibility_confirmed": "public",
   "note": "The 6/day limit is our own voluntary local limit, not YouTube's API quota. The API allows 100 uploads/day per project. The channel also has its own daily upload cap. Counts reset at midnight Pacific time (about 10:00-11:00 Cairo)."
 }
